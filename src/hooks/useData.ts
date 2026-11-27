@@ -294,9 +294,9 @@ export function useCreateBooking() {
         .insert({ ...values, reference })
         .select()
         .single()
-      if (error) throw error
-      // increment booked_count atomically
-      await supabase.rpc('increment_booked_count', { slot_id: values.slot_id })
+      if (error) throw new Error(error.message)
+      const { error: rpcError } = await supabase.rpc('increment_booked_count', { slot_id: values.slot_id })
+      if (rpcError) throw new Error(rpcError.message)
       return data as Booking
     },
   })

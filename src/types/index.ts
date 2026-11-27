@@ -1,5 +1,12 @@
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
+export interface Customer {
+  id: string
+  name: string
+  phone: string
+  created_at: string
+}
+
 export interface Provider {
   id: string
   name: string

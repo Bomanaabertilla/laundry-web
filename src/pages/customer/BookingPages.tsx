@@ -51,7 +51,8 @@ export function BookingForm() {
       })
       navigate('/booking-confirmation', { state: { booking, service } })
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Booking failed. Please try again.'
+      const msg = err instanceof Error ? err.message
+        : (err as { message?: string })?.message ?? JSON.stringify(err)
       setErrors({ submit: msg })
     }
   }

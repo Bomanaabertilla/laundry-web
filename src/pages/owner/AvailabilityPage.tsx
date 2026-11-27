@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useAuthStore } from '../../store/authStore'
 import {
   useAvailability, useAddAvailabilityDay, useUpdateAvailabilityDay,
@@ -6,34 +5,50 @@ import {
 } from '../../hooks/useData'
 import { Button, Input, Modal, EmptyState, Spinner, Card, Badge } from '../../components/ui'
 import type { AvailabilityDay, TimeSlot } from '../../types'
+import { useState } from 'react'
+
+const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+// JS getDay(): 0=Sun,1=Mon,...,6=Sat — map to our Mon-first order
+const DAY_INDEX: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 0 }
+
+function nextDateForDay(dayName: string): string {
+  const target = DAY_INDEX[dayName]
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const diff = (target - today.getDay() + 7) % 7
+  const d = new Date(today)
+  d.setDate(today.getDate() + (diff === 0 ? 0 : diff))
+  return d.toISOString().split('T')[0]
+}
+
+function dateToDayName(date: string): string {
+  const d = new Date(date + 'T00:00:00')
+  return WEEK_DAYS.find((n) => DAY_INDEX[n] === d.getDay()) ?? ''
+}
 
 export default function AvailabilityPage() {
   const provider = useAuthStore((s) => s.provider)!
   const { data: days, isLoading } = useAvailability(provider.id)
-  const { mutateAsync: addDay, isPending: addingDay } = useAddAvailabilityDay()
+  const { mutateAsync: addDay } = useAddAvailabilityDay()
   const { mutateAsync: updateDay } = useUpdateAvailabilityDay()
   const { mutateAsync: addSlot, isPending: addingSlot } = useAddSlot()
   const { mutateAsync: updateSlot, isPending: updatingSlot } = useUpdateSlot()
   const { mutateAsync: deleteSlot } = useDeleteSlot()
 
-  const [newDate, setNewDate] = useState('')
-  const [dateError, setDateError] = useState('')
   const [slotModal, setSlotModal] = useState<{ open: boolean; dayId?: string; slot?: TimeSlot }>({ open: false })
   const [slotForm, setSlotForm] = useState({ start_time: '09:00', end_time: '10:00', capacity: '' })
   const [slotErrors, setSlotErrors] = useState<Record<string, string>>({})
 
-  const handleAddDay = async () => {
-    if (!newDate) { setDateError('Select a date'); return }
-    const exists = days?.some((d) => d.date === newDate)
-    if (exists) { setDateError('That date already exists'); return }
-    await addDay({ provider_id: provider.id, date: newDate })
-    setNewDate('')
-    setDateError('')
+  const addedDayNames = new Set(days?.map((d) => dateToDayName(d.date)) ?? [])
+
+  const handleToggleDay = async (dayName: string) => {
+    if (addedDayNames.has(dayName)) return
+    await addDay({ provider_id: provider.id, date: nextDateForDay(dayName) })
   }
 
   const handleTogglePublish = async (day: AvailabilityDay) => {
     if (!day.is_published && !day.slots?.length) {
-      alert('Add at least one slot before publishing.')
+      alert('Add at least one time slot before publishing.')
       return
     }
     await updateDay({ id: day.id, provider_id: provider.id, is_published: !day.is_published })
@@ -66,43 +81,43 @@ export default function AvailabilityPage() {
 
   const handleDeleteSlot = async (slot: TimeSlot) => {
     if (!confirm('Remove this time slot?')) return
-    try {
-      await deleteSlot({ id: slot.id, provider_id: provider.id })
-    } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to remove slot.')
-    }
+    await deleteSlot({ id: slot.id, provider_id: provider.id })
   }
 
   if (isLoading) return <Spinner />
-
-  const today = new Date().toISOString().split('T')[0]
 
   return (
     <div className="max-w-2xl">
       <h1 className="text-xl font-bold text-[#1C1C1E] mb-5">Availability</h1>
 
-      {/* Add day */}
+      {/* Day of week selector */}
       <Card className="p-4 mb-5">
-        <p className="text-sm font-medium text-[#1C1C1E] mb-3">Add Available Day</p>
-        <div className="flex gap-2">
-          <div className="flex-1">
-            <input
-              type="date"
-              min={today}
-              value={newDate}
-              onChange={(e) => { setNewDate(e.target.value); setDateError('') }}
-              className="w-full border border-[#E5E7EB] rounded-lg bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#4A6FA5]"
-            />
-            {dateError && <p className="text-xs text-red-500 mt-1">{dateError}</p>}
-          </div>
-          <Button onClick={handleAddDay} loading={addingDay}>Add Day</Button>
+        <p className="text-sm font-medium text-[#1C1C1E] mb-3">Select available days</p>
+        <div className="grid grid-cols-7 gap-1.5">
+          {WEEK_DAYS.map((day) => {
+            const active = addedDayNames.has(day)
+            return (
+              <button
+                key={day}
+                onClick={() => handleToggleDay(day)}
+                disabled={active}
+                className={`py-2.5 rounded-lg border text-xs font-semibold transition-colors
+                  ${active
+                    ? 'bg-[#4A6FA5] text-white border-[#4A6FA5] cursor-default'
+                    : 'bg-white text-[#1C1C1E] border-[#E5E7EB] hover:border-[#4A6FA5] hover:text-[#4A6FA5]'
+                  }`}
+              >
+                {day}
+              </button>
+            )
+          })}
         </div>
       </Card>
 
       {!days?.length ? (
         <EmptyState
           icon={<span className="text-4xl">📅</span>}
-          message="No availability set. Add a day to get started."
+          message="No availability set. Select a day above to get started."
         />
       ) : (
         <div className="flex flex-col gap-3">
@@ -110,7 +125,7 @@ export default function AvailabilityPage() {
             <Card key={day.id} className="p-4">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-semibold text-[#1C1C1E]">
-                  {new Date(day.date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                  {dateToDayName(day.date)}
                 </p>
                 <Badge
                   label={day.is_published ? 'Published' : 'Draft'}
@@ -118,7 +133,6 @@ export default function AvailabilityPage() {
                 />
               </div>
 
-              {/* Slots */}
               <div className="flex flex-col gap-2 mb-3">
                 {day.slots?.map((slot) => (
                   <div key={slot.id} className="flex items-center gap-2 bg-[#F8F9FA] rounded-lg px-3 py-2 border border-[#E5E7EB]">

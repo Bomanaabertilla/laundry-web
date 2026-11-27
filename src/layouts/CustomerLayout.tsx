@@ -9,10 +9,10 @@ export default function CustomerLayout() {
             <span className="text-[#4A6FA5]">◎</span> Laundry Services
           </Link>
           <Link
-            to="/owner/login"
+            to="/login"
             className="text-sm text-[#4A6FA5] font-medium hover:underline"
           >
-            Owner Login
+            Sign In
           </Link>
         </div>
       </header>

@@ -5,6 +5,7 @@ import OwnerLayout from './layouts/OwnerLayout'
 import CustomerHome from './pages/customer/CustomerHome'
 import ProviderDetail from './pages/customer/ProviderDetail'
 import { BookingForm, BookingConfirmation } from './pages/customer/BookingPages'
+import { CustomerLogin, CustomerRegister } from './pages/customer/CustomerAuth'
 import { OwnerLogin, OwnerRegister } from './pages/owner/OwnerAuth'
 import OwnerDashboard from './pages/owner/OwnerDashboard'
 import OwnerProfile from './pages/owner/OwnerProfile'
@@ -14,8 +15,14 @@ import AvailabilityPage from './pages/owner/AvailabilityPage'
 import BookingsPage from './pages/owner/BookingsPage'
 import SalesPage from './pages/owner/SalesPage'
 import ExpensesPage from './pages/owner/ExpensesPage'
+import LoginLanding from './pages/LoginLanding'
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+function CustomerProtectedRoute({ children }: { children: React.ReactNode }) {
+  const isLoggedIn = useAuthStore((s) => s.customer !== null)
+  return isLoggedIn ? <>{children}</> : <Navigate to="/customer/login" replace />
+}
+
+function OwnerProtectedRoute({ children }: { children: React.ReactNode }) {
   const isLoggedIn = useAuthStore((s) => s.provider !== null)
   return isLoggedIn ? <>{children}</> : <Navigate to="/owner/login" replace />
 }
@@ -24,8 +31,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Customer routes */}
-        <Route element={<CustomerLayout />}>
+        {/* Customer routes — protected */}
+        <Route element={<CustomerProtectedRoute><CustomerLayout /></CustomerProtectedRoute>}>
           <Route path="/" element={<CustomerHome />} />
           <Route path="/provider/:id" element={<ProviderDetail />} />
           <Route path="/book" element={<BookingForm />} />
@@ -33,11 +40,14 @@ export default function App() {
         </Route>
 
         {/* Auth routes (no layout) */}
+        <Route path="/login" element={<LoginLanding />} />
+        <Route path="/customer/login" element={<CustomerLogin />} />
+        <Route path="/customer/register" element={<CustomerRegister />} />
         <Route path="/owner/login" element={<OwnerLogin />} />
         <Route path="/owner/register" element={<OwnerRegister />} />
 
         {/* Protected owner routes */}
-        <Route element={<ProtectedRoute><OwnerLayout /></ProtectedRoute>}>
+        <Route element={<OwnerProtectedRoute><OwnerLayout /></OwnerProtectedRoute>}>
           <Route path="/owner/dashboard" element={<OwnerDashboard />} />
           <Route path="/owner/profile" element={<OwnerProfile />} />
           <Route path="/owner/categories" element={<CategoriesPage />} />
@@ -48,7 +58,7 @@ export default function App() {
           <Route path="/owner/expenses" element={<ExpensesPage />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
   )

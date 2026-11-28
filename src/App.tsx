@@ -19,7 +19,7 @@ import LoginLanding from './pages/LoginLanding'
 
 function CustomerProtectedRoute({ children }: { children: React.ReactNode }) {
   const isLoggedIn = useAuthStore((s) => s.customer !== null)
-  return isLoggedIn ? <>{children}</> : <Navigate to="/customer/login" replace />
+  return isLoggedIn ? <>{children}</> : <Navigate to="/login" replace />
 }
 
 function OwnerProtectedRoute({ children }: { children: React.ReactNode }) {

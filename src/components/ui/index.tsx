@@ -11,12 +11,12 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({
   variant = 'primary', size = 'md', loading, children, className = '', disabled, ...props
 }: ButtonProps) {
-  const base = 'inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed'
+  const base = 'inline-flex items-center justify-center font-medium rounded-xl transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]'
   const variants = {
-    primary:   'bg-[#4A6FA5] text-white hover:bg-[#3d5f8f] focus:ring-[#4A6FA5]',
-    secondary: 'bg-white text-[#1C1C1E] border border-[#E5E7EB] hover:bg-[#F8F9FA] focus:ring-[#4A6FA5]',
+    primary:   'bg-teal-600 text-white hover:bg-teal-700 focus:ring-teal-500 shadow-xs shadow-teal-600/15',
+    secondary: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 focus:ring-teal-500',
     danger:    'bg-red-500 text-white hover:bg-red-600 focus:ring-red-500',
-    ghost:     'text-[#4A6FA5] hover:bg-[#4A6FA5]/10 focus:ring-[#4A6FA5]',
+    ghost:     'text-teal-700 hover:bg-teal-50 focus:ring-teal-500',
   }
   const sizes = {
     sm: 'px-3 py-1.5 text-sm gap-1.5',
@@ -57,7 +57,7 @@ export function Input({ label, error, prefix, className = '', ...props }: InputP
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280] text-sm">{prefix}</span>
         )}
         <input
-          className={`w-full border border-[#E5E7EB] rounded-lg bg-white px-3 py-2.5 text-sm text-[#1C1C1E] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4A6FA5] focus:border-transparent ${prefix ? 'pl-7' : ''} ${error ? 'border-red-400' : ''} ${className}`}
+          className={`w-full border border-slate-200 rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/80 focus:border-teal-500 transition-shadow ${prefix ? 'pl-7' : ''} ${error ? 'border-red-400' : ''} ${className}`}
           {...props}
         />
       </div>
@@ -78,7 +78,7 @@ export function Textarea({ label, error, className = '', ...props }: TextareaPro
     <div className="flex flex-col gap-1">
       {label && <label className="text-sm font-medium text-[#1C1C1E]">{label}</label>}
       <textarea
-        className={`w-full border border-[#E5E7EB] rounded-lg bg-white px-3 py-2.5 text-sm text-[#1C1C1E] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#4A6FA5] focus:border-transparent resize-none ${error ? 'border-red-400' : ''} ${className}`}
+        className={`w-full border border-slate-200 rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/80 focus:border-teal-500 transition-shadow resize-none ${error ? 'border-red-400' : ''} ${className}`}
         rows={3}
         {...props}
       />
@@ -101,7 +101,7 @@ export function Select({ label, error, options, placeholder, className = '', ...
     <div className="flex flex-col gap-1">
       {label && <label className="text-sm font-medium text-[#1C1C1E]">{label}</label>}
       <select
-        className={`w-full border border-[#E5E7EB] rounded-lg bg-white px-3 py-2.5 text-sm text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#4A6FA5] focus:border-transparent ${error ? 'border-red-400' : ''} ${className}`}
+        className={`w-full border border-slate-200 rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500/80 focus:border-teal-500 transition-shadow ${error ? 'border-red-400' : ''} ${className}`}
         {...props}
       >
         {placeholder && <option value="">{placeholder}</option>}
@@ -118,7 +118,7 @@ export function Select({ label, error, options, placeholder, className = '', ...
 
 export function Card({ children, className = '', onClick }: { children: React.ReactNode; className?: string; onClick?: () => void }) {
   return (
-    <div className={`bg-white border border-[#E5E7EB] rounded-xl ${className}`} onClick={onClick}>
+    <div className={`bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] ${className}`} onClick={onClick}>
       {children}
     </div>
   )
@@ -179,11 +179,11 @@ export function Modal({
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-5 border-b border-[#E5E7EB]">
-          <h2 className="font-semibold text-base">{title}</h2>
-          <button onClick={onClose} className="text-[#6B7280] hover:text-[#1C1C1E] transition-colors">
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-5 border-b border-slate-100">
+          <h2 className="font-semibold text-base text-slate-900">{title}</h2>
+          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>

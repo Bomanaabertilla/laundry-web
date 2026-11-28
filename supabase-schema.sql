@@ -32,6 +32,7 @@ create table services (
   id uuid primary key default uuid_generate_v4(),
   provider_id uuid not null references providers(id) on delete cascade,
   category_id uuid references categories(id) on delete set null,
+  category_ids uuid[] default '{}',
   name text not null,
   price numeric(10,2) not null check (price > 0),
   is_active boolean default true,

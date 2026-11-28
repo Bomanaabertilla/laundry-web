@@ -33,6 +33,7 @@ export interface Service {
   id: string
   provider_id: string
   category_id: string | null
+  category_ids?: string[] | null
   name: string
   price: number
   is_active: boolean

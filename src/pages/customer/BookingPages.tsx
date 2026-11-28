@@ -58,48 +58,61 @@ export function BookingForm() {
   }
 
   return (
-    <div className="max-w-lg">
-      <button onClick={() => navigate(-1)} className="text-sm text-[#4A6FA5] hover:underline mb-4 flex items-center gap-1">
-        ← Back
+    <div className="w-full">
+      <button
+        onClick={() => navigate(-1)}
+        className="text-sm font-medium text-teal-700 hover:text-teal-800 mb-4 inline-flex items-center gap-1.5 cursor-pointer"
+      >
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+        </svg>
+        Back
       </button>
-      <h1 className="text-xl font-bold text-[#1C1C1E] mb-5">Confirm Booking</h1>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Confirm Booking</h1>
+        <p className="text-sm text-slate-500 mt-1">Enter your contact details to complete your reservation.</p>
+      </div>
 
-      <Card className="p-4 mb-5">
-        <p className="text-xs font-semibold text-[#6B7280] tracking-wider uppercase mb-3">Booking Summary</p>
-        <InfoRow label="Service" value={service.name} />
-        <InfoRow label="Price" value={formatAmount(service.price)} />
-        <InfoRow label="Date" value={formatDate(day.date)} />
-        <InfoRow label="Time" value={`${slot.start_time} – ${slot.end_time}`} />
-      </Card>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <Card className="p-6 md:col-span-7">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <p className="text-xs font-semibold text-slate-500 tracking-wider uppercase">Your Details</p>
+            <Input
+              label="Full Name"
+              placeholder="Enter your full name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              error={errors.name}
+            />
+            <Input
+              label="Phone Number"
+              placeholder="e.g. 0244 000 000"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              error={errors.phone}
+            />
+            <Textarea
+              label="Notes (optional)"
+              placeholder="Any special instructions…"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+            {errors.submit && <p className="text-sm text-red-500">{errors.submit}</p>}
+            <Button size="lg" type="submit" loading={isPending} className="mt-1">
+              Confirm Booking
+            </Button>
+          </form>
+        </Card>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <p className="text-xs font-semibold text-[#6B7280] tracking-wider uppercase">Your Details</p>
-        <Input
-          label="Full Name"
-          placeholder="Enter your full name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          error={errors.name}
-        />
-        <Input
-          label="Phone Number"
-          placeholder="e.g. 0244 000 000"
-          type="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          error={errors.phone}
-        />
-        <Textarea
-          label="Notes (optional)"
-          placeholder="Any special instructions…"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-        />
-        {errors.submit && <p className="text-sm text-red-500">{errors.submit}</p>}
-        <Button size="lg" type="submit" loading={isPending}>
-          Confirm Booking
-        </Button>
-      </form>
+        <Card className="p-6 md:col-span-5 bg-teal-50/40 border-teal-200/80 md:sticky md:top-22">
+          <p className="text-xs font-semibold text-teal-700 tracking-wider uppercase mb-3">Booking Summary</p>
+          <InfoRow label="Service" value={service.name} />
+          <InfoRow label="Price" value={formatAmount(service.price)} />
+          <InfoRow label="Date" value={formatDate(day.date)} />
+          <InfoRow label="Time" value={`${slot.start_time} – ${slot.end_time}`} />
+        </Card>
+      </div>
     </div>
   )
 }
@@ -111,20 +124,20 @@ export function BookingConfirmation() {
   const { booking, service } = location.state as { booking: Booking; service: Service }
 
   return (
-    <div className="max-w-md mx-auto text-center py-8">
-      <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
-        <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div className="max-w-xl mx-auto text-center py-8">
+      <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto mb-4">
+        <svg className="w-8 h-8 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
         </svg>
       </div>
-      <h1 className="text-2xl font-bold text-[#1C1C1E] mb-1">Booking Confirmed!</h1>
-      <p className="text-[#6B7280] text-sm mb-5">Your booking reference is</p>
+      <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-1">Booking Confirmed!</h1>
+      <p className="text-slate-500 text-sm mb-5">Your booking reference is</p>
 
-      <div className="inline-block bg-[#4A6FA5]/10 rounded-xl px-6 py-3 mb-6">
-        <p className="text-2xl font-black text-[#4A6FA5] tracking-widest">{booking.reference}</p>
+      <div className="inline-block bg-teal-50 border border-teal-200/70 rounded-xl px-6 py-3 mb-6">
+        <p className="text-2xl font-black text-teal-700 tracking-widest">{booking.reference}</p>
       </div>
 
-      <Card className="p-4 text-left mb-6">
+      <Card className="p-5 text-left mb-6">
         <InfoRow label="Service" value={service.name} />
         <InfoRow label="Price" value={formatAmount(service.price)} />
         <InfoRow label="Date" value={formatDate(booking.booking_date)} />

@@ -148,7 +148,16 @@ export function useAddService() {
   return useMutation({
     mutationFn: async (values: Omit<Service, 'id' | 'created_at'>) => {
       const { error } = await supabase.from('services').insert(values)
-      if (error) throw error
+      if (error) {
+        if (error.message?.includes('category_ids')) {
+          const { category_ids: _, ...fallback } = values
+          const { error: retryErr } = await supabase.from('services').insert(fallback)
+          if (retryErr) throw retryErr
+          return { missingCategoryIdsColumn: true }
+        }
+        throw error
+      }
+      return { missingCategoryIdsColumn: false }
     },
     onSuccess: (_, v) => qc.invalidateQueries({ queryKey: ['services', v.provider_id] }),
   })
@@ -159,10 +168,18 @@ export function useUpdateService() {
   return useMutation({
     mutationFn: async ({ id, provider_id, ...rest }: Partial<Service> & { id: string; provider_id: string }) => {
       const { error } = await supabase.from('services').update(rest).eq('id', id)
-      if (error) throw error
-      return provider_id
+      if (error) {
+        if (error.message?.includes('category_ids')) {
+          const { category_ids: _, ...fallback } = rest
+          const { error: retryErr } = await supabase.from('services').update(fallback).eq('id', id)
+          if (retryErr) throw retryErr
+          return { provider_id, missingCategoryIdsColumn: true }
+        }
+        throw error
+      }
+      return { provider_id, missingCategoryIdsColumn: false }
     },
-    onSuccess: (provider_id) => qc.invalidateQueries({ queryKey: ['services', provider_id] }),
+    onSuccess: (res) => qc.invalidateQueries({ queryKey: ['services', res.provider_id] }),
   })
 }
 
@@ -219,6 +236,18 @@ export function useUpdateAvailabilityDay() {
   return useMutation({
     mutationFn: async ({ id, provider_id, is_published }: { id: string; provider_id: string; is_published: boolean }) => {
       const { error } = await supabase.from('availability_days').update({ is_published }).eq('id', id)
+      if (error) throw error
+      return provider_id
+    },
+    onSuccess: (provider_id) => qc.invalidateQueries({ queryKey: ['availability', provider_id] }),
+  })
+}
+
+export function useDeleteAvailabilityDay() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, provider_id }: { id: string; provider_id: string }) => {
+      const { error } = await supabase.from('availability_days').delete().eq('id', id)
       if (error) throw error
       return provider_id
     },
@@ -289,15 +318,19 @@ export function useCreateBooking() {
   return useMutation({
     mutationFn: async (values: Omit<Booking, 'id' | 'reference' | 'created_at' | 'status' | 'service'>) => {
       const reference = generateReference('LND')
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('bookings')
         .insert({ ...values, reference })
-        .select()
-        .single()
       if (error) throw new Error(error.message)
       const { error: rpcError } = await supabase.rpc('increment_booked_count', { slot_id: values.slot_id })
       if (rpcError) throw new Error(rpcError.message)
-      return data as Booking
+      return {
+        id: '',
+        ...values,
+        reference,
+        status: 'pending',
+        created_at: new Date().toISOString(),
+      } as Booking
     },
   })
 }

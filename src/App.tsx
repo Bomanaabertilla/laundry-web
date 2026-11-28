@@ -3,6 +3,7 @@ import { useAuthStore } from './store/authStore'
 import CustomerLayout from './layouts/CustomerLayout'
 import OwnerLayout from './layouts/OwnerLayout'
 import CustomerHome from './pages/customer/CustomerHome'
+import CustomerBookingsPage from './pages/customer/CustomerBookingsPage'
 import ProviderDetail from './pages/customer/ProviderDetail'
 import { BookingForm, BookingConfirmation } from './pages/customer/BookingPages'
 import { CustomerLogin, CustomerRegister } from './pages/customer/CustomerAuth'
@@ -34,6 +35,7 @@ export default function App() {
         {/* Customer routes — protected */}
         <Route element={<CustomerProtectedRoute><CustomerLayout /></CustomerProtectedRoute>}>
           <Route path="/" element={<CustomerHome />} />
+          <Route path="/bookings" element={<CustomerBookingsPage />} />
           <Route path="/provider/:id" element={<ProviderDetail />} />
           <Route path="/book" element={<BookingForm />} />
           <Route path="/booking-confirmation" element={<BookingConfirmation />} />

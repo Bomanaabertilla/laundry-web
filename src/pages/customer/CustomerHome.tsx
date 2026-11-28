@@ -1,19 +1,115 @@
 import { Link } from 'react-router-dom'
-import { useProviders } from '../../hooks/useData'
-import { Card, EmptyState, Spinner } from '../../components/ui'
+import { useAuthStore } from '../../store/authStore'
+import { useProviders, useCustomerBookings } from '../../hooks/useData'
+import { formatDate, statusColors, statusLabel } from '../../lib/utils'
+import { Badge, Card, EmptyState, Spinner } from '../../components/ui'
 
 export default function CustomerHome() {
+  const customer = useAuthStore((s) => s.customer)
   const { data: providers, isLoading } = useProviders()
+  const { data: bookings } = useCustomerBookings(customer?.phone)
+
+  const activeCount = bookings?.filter((b) => b.status !== 'completed' && b.status !== 'cancelled').length ?? 0
+  const completedCount = bookings?.filter((b) => b.status === 'completed').length ?? 0
+  const recentBookings = (bookings ?? []).slice(0, 3)
 
   if (isLoading) return <Spinner />
+
+  const stats = [
+    {
+      label: 'Active Bookings',
+      value: String(activeCount),
+      valueColor: 'text-sky-700',
+      iconBg: 'bg-sky-50 text-sky-600 border-sky-100',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+      ),
+    },
+    {
+      label: 'Completed Bookings',
+      value: String(completedCount),
+      valueColor: 'text-emerald-700',
+      iconBg: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M5 13l4 4L19 7" />
+        </svg>
+      ),
+    },
+    {
+      label: 'Available Laundries',
+      value: String(providers?.length ?? 0),
+      valueColor: 'text-teal-700',
+      iconBg: 'bg-teal-50 text-teal-600 border-teal-100',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 9l1.5-5h15L21 9M3 9h18M4 9v10a1 1 0 001 1h14a1 1 0 001-1V9M9 20v-6h6v6" />
+        </svg>
+      ),
+    },
+  ]
 
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Laundry Services</h1>
-        <p className="text-slate-500 text-sm mt-1">Find and book a laundry provider near you.</p>
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Dashboard</h1>
+        <p className="text-slate-500 text-sm mt-1">Welcome back, {customer?.name}</p>
       </div>
 
+      {/* Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-7">
+        {stats.map((stat) => (
+          <Card key={stat.label} className="p-4 flex items-center gap-3.5">
+            <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${stat.iconBg}`}>
+              {stat.icon}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-500">{stat.label}</p>
+              <p className={`text-xl font-bold mt-0.5 tabular-nums truncate ${stat.valueColor}`}>{stat.value}</p>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Recent bookings */}
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Recent Bookings</p>
+        <Link to="/bookings" className="text-xs font-semibold text-teal-700 hover:text-teal-800 hover:underline">
+          View all →
+        </Link>
+      </div>
+      {recentBookings.length === 0 ? (
+        <Card className="p-5 mb-7 flex items-center justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-800">No bookings yet</p>
+            <p className="text-xs text-slate-500 mt-0.5">Select a laundry provider below to schedule your first order.</p>
+          </div>
+        </Card>
+      ) : (
+        <div className="grid gap-2.5 mb-7">
+          {recentBookings.map((b) => (
+            <Link key={b.id || b.reference} to="/bookings" className="group">
+              <Card className="p-4 hover:border-teal-300 hover:shadow-sm transition-all flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-teal-700">{b.reference}</span>
+                    {b.provider?.name && <span className="text-xs text-slate-400">· {b.provider.name}</span>}
+                  </div>
+                  <p className="text-sm font-semibold text-slate-900 mt-0.5 truncate">
+                    {b.service?.name ?? 'Laundry Service'} · <span className="font-normal text-slate-500">{formatDate(b.booking_date)}</span>
+                  </p>
+                </div>
+                <Badge label={statusLabel[b.status]} className={statusColors[b.status]} />
+              </Card>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {/* Providers */}
+      <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Available Laundry Providers</p>
       {!providers?.length ? (
         <EmptyState
           icon={<svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7h18M3 12h18M3 17h18" /></svg>}

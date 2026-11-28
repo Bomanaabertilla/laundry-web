@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
+import { useAuthStore } from '../../store/authStore'
 import { useCreateBooking } from '../../hooks/useData'
 import { formatAmount, formatDate } from '../../lib/utils'
 import { Button, Input, Textarea, Card, InfoRow } from '../../components/ui'
@@ -17,8 +18,9 @@ export function BookingForm() {
     slot: TimeSlot
   }
 
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  const customer = useAuthStore((s) => s.customer)
+  const [name, setName] = useState(customer?.name ?? '')
+  const [phone, setPhone] = useState(customer?.phone ?? '')
   const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
 

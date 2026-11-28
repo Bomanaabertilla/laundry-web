@@ -314,7 +314,36 @@ export function useBookings(providerId: string) {
   })
 }
 
+export type CustomerBookingNotification = Booking & {
+  provider?: { name: string }
+}
+
+export function useCustomerBookings(customerPhone?: string) {
+  return useQuery({
+    queryKey: ['customer-bookings', customerPhone],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*, service:services(name, price), provider:providers(name)')
+        .eq('customer_phone', customerPhone!)
+        .order('created_at', { ascending: false })
+      const remote = !error && data ? (data as CustomerBookingNotification[]) : []
+      let local: CustomerBookingNotification[] = []
+      try {
+        local = JSON.parse(localStorage.getItem(`customer-bookings-${customerPhone}`) || '[]')
+      } catch {
+        local = []
+      }
+      const seenRefs = new Set(remote.map((b) => b.reference))
+      return [...remote, ...local.filter((b) => !seenRefs.has(b.reference))]
+    },
+    enabled: !!customerPhone,
+    refetchInterval: 30000,
+  })
+}
+
 export function useCreateBooking() {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: async (values: Omit<Booking, 'id' | 'reference' | 'created_at' | 'status' | 'service'>) => {
       const reference = generateReference('LND')
@@ -324,13 +353,24 @@ export function useCreateBooking() {
       if (error) throw new Error(error.message)
       const { error: rpcError } = await supabase.rpc('increment_booked_count', { slot_id: values.slot_id })
       if (rpcError) throw new Error(rpcError.message)
-      return {
-        id: '',
+      const created: Booking = {
+        id: reference,
         ...values,
         reference,
         status: 'pending',
         created_at: new Date().toISOString(),
-      } as Booking
+      }
+      try {
+        const key = `customer-bookings-${values.customer_phone}`
+        const existing = JSON.parse(localStorage.getItem(key) || '[]') as Booking[]
+        localStorage.setItem(key, JSON.stringify([created, ...existing].slice(0, 20)))
+      } catch {
+        // ignore storage errors
+      }
+      return created
+    },
+    onSuccess: (_, values) => {
+      qc.invalidateQueries({ queryKey: ['customer-bookings', values.customer_phone] })
     },
   })
 }

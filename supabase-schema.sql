@@ -163,9 +163,13 @@ create policy "owner_manage_slots" on time_slots
 create policy "public_read_slots" on time_slots
   for select using (true);
 
--- Bookings: owner reads their bookings, anyone can insert
+-- Bookings: owner reads their bookings, customer reads their own by phone, anyone can insert
 create policy "owner_read_bookings" on bookings
   for select using (auth.uid() = provider_id);
+create policy "customer_read_own_bookings" on bookings
+  for select using (
+    customer_phone = (select phone from customers where id = auth.uid())
+  );
 create policy "owner_update_bookings" on bookings
   for update using (auth.uid() = provider_id);
 create policy "public_create_booking" on bookings

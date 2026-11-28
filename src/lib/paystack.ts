@@ -36,9 +36,18 @@ export function launchPaystack({
   if (!key || key.includes('your_paystack')) {
     return {
       ok: false,
-      error: 'Paystack public key is not configured. Set VITE_PAYSTACK_PUBLIC_KEY in your .env file.',
+      error: 'Paystack public key is not configured. Set VITE_PAYSTACK_PUBLIC_KEY in your .env file (or use "Pay Later & Confirm").',
     }
   }
+
+  // Simulated test mode when key is 'demo' or 'test'
+  if (key === 'demo' || key === 'test') {
+    setTimeout(() => {
+      onSuccess(`PAY-DEMO-${Date.now().toString(36).toUpperCase()}`)
+    }, 600)
+    return { ok: true }
+  }
+
   if (!window.PaystackPop) {
     return {
       ok: false,

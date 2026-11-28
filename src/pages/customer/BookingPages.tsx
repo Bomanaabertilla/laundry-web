@@ -134,7 +134,16 @@ export function BookingForm() {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-            {errors.submit && <p className="text-sm text-red-500">{errors.submit}</p>}
+            {errors.submit && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
+                <p className="font-semibold">{errors.submit}</p>
+                {errors.submit.includes('Paystack') && (
+                  <p className="mt-1.5 text-slate-600">
+                    💡 You can click <strong className="text-slate-800">"Pay Later & Confirm"</strong> below to complete your reservation now and pay later!
+                  </p>
+                )}
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row gap-2.5 mt-1">
               <Button size="lg" type="button" onClick={handlePayWithPaystack} loading={isPending}>
                 Pay {formatAmount(service.price)} with Paystack

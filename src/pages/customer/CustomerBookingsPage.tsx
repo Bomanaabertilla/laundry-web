@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
-import { useCustomerBookings } from '../../hooks/useData'
-import { formatAmount, formatDate, statusColors, statusLabel } from '../../lib/utils'
+import { useCustomerBookings, useMarkBookingPaid } from '../../hooks/useData'
+import { supabase } from '../../lib/supabase'
+import { launchPaystack } from '../../lib/paystack'
+import { formatAmount, formatDate, generateReference, statusColors, statusLabel } from '../../lib/utils'
 import { Badge, Button, Card, InfoRow, Modal, Spinner } from '../../components/ui'
 import type { BookingStatus } from '../../types'
 import type { CustomerBookingNotification } from '../../hooks/useData'
@@ -13,11 +15,53 @@ const PROGRESS_STEPS: BookingStatus[] = ['pending', 'confirmed', 'processing', '
 export default function CustomerBookingsPage() {
   const customer = useAuthStore((s) => s.customer)
   const { data: bookings, isLoading } = useCustomerBookings(customer?.phone)
+  const { mutateAsync: markPaid } = useMarkBookingPaid()
 
   const [filter, setFilter] = useState<BookingStatus | 'all'>('all')
   const [selected, setSelected] = useState<CustomerBookingNotification | null>(null)
+  const [payError, setPayError] = useState<string | null>(null)
 
   const filtered = bookings?.filter((b) => filter === 'all' || b.status === filter) ?? []
+
+  const handlePayBooking = async (b: CustomerBookingNotification) => {
+    setPayError(null)
+    const amount = b.service?.price
+    if (!amount || amount <= 0) {
+      setPayError('Service price is unavailable for this booking.')
+      return
+    }
+    const { data: userData } = await supabase.auth.getUser()
+    const email = userData.user?.email ?? `${b.customer_phone}@customer.laundry.local`
+    const payRef = generateReference('PAY')
+
+    const res = launchPaystack({
+      email,
+      amountGhs: amount,
+      reference: payRef,
+      metadata: {
+        booking_reference: b.reference,
+        customer_name: b.customer_name,
+        service_name: b.service?.name,
+      },
+      onSuccess: (ref) => {
+        void markPaid({
+          id: b.id,
+          reference: b.reference,
+          customer_phone: b.customer_phone,
+          payment_reference: ref,
+        }).then(() => {
+          setSelected((prev) =>
+            prev && prev.reference === b.reference
+              ? { ...prev, payment_status: 'paid', payment_reference: ref }
+              : prev
+          )
+        })
+      },
+    })
+    if (!res.ok) {
+      setPayError(res.error)
+    }
+  }
 
   if (isLoading) return <Spinner />
 
@@ -49,6 +93,13 @@ export default function CustomerBookingsPage() {
           </button>
         ))}
       </div>
+
+      {payError && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 flex items-center justify-between gap-3">
+          <span>{payError}</span>
+          <button onClick={() => setPayError(null)} className="text-red-500 hover:text-red-800 cursor-pointer">✕</button>
+        </div>
+      )}
 
       {!filtered.length ? (
         <Card className="px-6 py-14 flex flex-col items-center justify-center text-center">
@@ -103,7 +154,23 @@ export default function CustomerBookingsPage() {
                     {formatDate(b.booking_date)} · {b.slot_start_time} – {b.slot_end_time}
                   </p>
                 </div>
-                <Badge label={statusLabel[b.status]} className={statusColors[b.status]} />
+                <div className="flex flex-col items-end gap-1.5 shrink-0">
+                  <Badge label={statusLabel[b.status]} className={statusColors[b.status]} />
+                  {b.payment_status === 'paid' ? (
+                    <Badge label="Paid" className="bg-emerald-50 text-emerald-700 border border-emerald-200" />
+                  ) : b.status !== 'cancelled' && b.service?.price ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void handlePayBooking(b)
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-[11px] font-semibold hover:bg-teal-700 transition-colors cursor-pointer"
+                    >
+                      Pay {formatAmount(b.service.price)}
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </Card>
           ))}
@@ -150,8 +217,20 @@ export default function CustomerBookingsPage() {
             <InfoRow label="Name" value={selected.customer_name} />
             <InfoRow label="Phone" value={selected.customer_phone} />
             {selected.notes && <InfoRow label="Notes" value={selected.notes} />}
+            <div className="flex justify-between items-center py-2.5 border-b border-[#E5E7EB]">
+              <span className="text-sm text-[#6B7280]">Payment</span>
+              <Badge
+                label={selected.payment_status === 'paid' ? 'Paid via Paystack' : 'Unpaid'}
+                className={selected.payment_status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}
+              />
+            </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex justify-end gap-2">
+              {selected.payment_status !== 'paid' && selected.status !== 'cancelled' && selected.service?.price && (
+                <Button size="sm" onClick={() => void handlePayBooking(selected)}>
+                  Pay {formatAmount(selected.service.price)} with Paystack
+                </Button>
+              )}
               <Button variant="secondary" size="sm" onClick={() => setSelected(null)}>Close</Button>
             </div>
           </div>

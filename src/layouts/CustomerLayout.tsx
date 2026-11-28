@@ -1,8 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../store/authStore'
 import { useCustomerBookings } from '../hooks/useData'
+import { supabase } from '../lib/supabase'
 import { formatDate, statusColors, statusLabel } from '../lib/utils'
+import type { BookingStatus } from '../types'
+
+function getStatusUpdateMessage(status: BookingStatus, providerName?: string): string {
+  const shop = providerName ? ` by ${providerName}` : ''
+  switch (status) {
+    case 'pending':
+      return providerName ? `Booking placed with ${providerName}` : 'Booking placed — awaiting confirmation'
+    case 'confirmed':
+      return `Your booking was confirmed${shop}`
+    case 'processing':
+      return `Your laundry is now being processed${providerName ? ` at ${providerName}` : ''}`
+    case 'ready':
+      return `Your laundry is ready for pickup${providerName ? ` at ${providerName}` : ''}!`
+    case 'completed':
+      return `Your booking has been marked completed${shop}`
+    case 'cancelled':
+      return `Your booking was cancelled${shop}`
+  }
+}
 
 const navItems = [
   {
@@ -30,6 +51,7 @@ const navItems = [
 export default function CustomerLayout() {
   const { customer, logout } = useAuthStore()
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const { data: bookings } = useCustomerBookings(customer?.phone)
 
   const storageKey = `customer-seen-notifications-${customer?.id ?? 'default'}`
@@ -41,7 +63,42 @@ export default function CustomerLayout() {
     }
   })
   const [open, setOpen] = useState(false)
+  const [toast, setToast] = useState<{ key: string; title: string; subtitle: string; status: BookingStatus } | null>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const lastToastedKeyRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!customer?.phone) return
+    const phone = customer.phone
+
+    const channel = supabase
+      .channel(`customer-bookings-${phone}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'bookings',
+          filter: `customer_phone=eq.${phone}`,
+        },
+        () => {
+          qc.invalidateQueries({ queryKey: ['customer-bookings', phone] })
+        }
+      )
+      .subscribe()
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === `customer-bookings-${phone}`) {
+        qc.invalidateQueries({ queryKey: ['customer-bookings', phone] })
+      }
+    }
+    window.addEventListener('storage', handleStorage)
+
+    return () => {
+      supabase.removeChannel(channel)
+      window.removeEventListener('storage', handleStorage)
+    }
+  }, [customer?.phone, qc])
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -56,7 +113,24 @@ export default function CustomerLayout() {
   const notifications = (bookings ?? []).slice(0, 15)
   const notifKey = (b: { id: string; reference: string; status: string }) => `${b.id || b.reference}:${b.status}`
   const seenSet = new Set(seenKeys)
-  const unreadCount = notifications.filter((b) => !seenSet.has(notifKey(b))).length
+  const unreadItems = notifications.filter((b) => !seenSet.has(notifKey(b)))
+  const unreadCount = unreadItems.length
+
+  const latestUnread = unreadItems[0]
+  const latestUnreadKey = latestUnread ? notifKey(latestUnread) : null
+  useEffect(() => {
+    if (!latestUnread || !latestUnreadKey) return
+    if (lastToastedKeyRef.current === latestUnreadKey) return
+    lastToastedKeyRef.current = latestUnreadKey
+    setToast({
+      key: latestUnreadKey,
+      title: getStatusUpdateMessage(latestUnread.status, latestUnread.provider?.name),
+      subtitle: `${latestUnread.service?.name ?? 'Laundry service'} · Ref ${latestUnread.reference}`,
+      status: latestUnread.status,
+    })
+    const timer = setTimeout(() => setToast(null), 6000)
+    return () => clearTimeout(timer)
+  }, [latestUnread, latestUnreadKey])
 
   const markAllRead = () => {
     const allKeys = notifications.map(notifKey)
@@ -187,8 +261,8 @@ export default function CustomerLayout() {
                           <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${isUnread ? 'bg-teal-600' : 'bg-slate-200'}`} />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
-                              <p className="text-xs font-semibold text-slate-900 truncate">
-                                {b.provider?.name ?? 'Laundry Booking'}
+                              <p className="text-xs font-semibold text-slate-900 leading-snug">
+                                {getStatusUpdateMessage(b.status, b.provider?.name)}
                               </p>
                               <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${statusColors[b.status]}`}>
                                 {statusLabel[b.status]}
@@ -217,6 +291,35 @@ export default function CustomerLayout() {
           </div>
         </main>
       </div>
+
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm bg-white border border-teal-200 rounded-2xl shadow-xl p-4 flex items-start gap-3">
+          <span className="w-2.5 h-2.5 rounded-full bg-teal-600 mt-1.5 shrink-0" />
+          <button
+            onClick={() => {
+              handleNotificationClick(toast.key)
+              setToast(null)
+            }}
+            className="text-left flex-1 min-w-0 cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${statusColors[toast.status]}`}>
+                {statusLabel[toast.status]}
+              </span>
+              <span className="text-[11px] text-slate-400">Booking update</span>
+            </div>
+            <p className="text-xs font-semibold text-slate-900 mt-1">{toast.title}</p>
+            <p className="text-[11px] text-slate-500 truncate mt-0.5">{toast.subtitle}</p>
+          </button>
+          <button
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+            className="text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   )
 }

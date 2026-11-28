@@ -19,7 +19,13 @@ export default function BookingsPage() {
 
   const handleStatusChange = async (status: BookingStatus) => {
     if (!selected) return
-    await updateStatus({ id: selected.id, provider_id: provider.id, status })
+    await updateStatus({
+      id: selected.id,
+      provider_id: provider.id,
+      status,
+      customer_phone: selected.customer_phone,
+      reference: selected.reference,
+    })
     setSelected((prev) => prev ? { ...prev, status } : null)
   }
 

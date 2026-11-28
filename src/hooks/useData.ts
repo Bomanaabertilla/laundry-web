@@ -350,7 +350,15 @@ export function useCreateBooking() {
       const { error } = await supabase
         .from('bookings')
         .insert({ ...values, reference })
-      if (error) throw new Error(error.message)
+      if (error) {
+        if (error.message?.includes('payment_status') || error.message?.includes('payment_reference')) {
+          const { payment_status: _ps, payment_reference: _pr, ...fallback } = values
+          const { error: retryErr } = await supabase.from('bookings').insert({ ...fallback, reference })
+          if (retryErr) throw new Error(retryErr.message)
+        } else {
+          throw new Error(error.message)
+        }
+      }
       const { error: rpcError } = await supabase.rpc('increment_booked_count', { slot_id: values.slot_id })
       if (rpcError) throw new Error(rpcError.message)
       const created: Booking = {
@@ -358,6 +366,8 @@ export function useCreateBooking() {
         ...values,
         reference,
         status: 'pending',
+        payment_status: values.payment_status ?? 'unpaid',
+        payment_reference: values.payment_reference ?? null,
         created_at: new Date().toISOString(),
       }
       try {
@@ -375,15 +385,86 @@ export function useCreateBooking() {
   })
 }
 
+export function useMarkBookingPaid() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      id,
+      reference,
+      customer_phone,
+      payment_reference,
+    }: {
+      id: string
+      reference: string
+      customer_phone: string
+      payment_reference: string
+    }) => {
+      const { error } = await supabase
+        .from('bookings')
+        .update({ payment_status: 'paid', payment_reference })
+        .eq('reference', reference)
+      if (error && !error.message?.includes('payment_status') && !error.message?.includes('payment_reference')) {
+        // Ignore RLS/column errors for local fallback, log only unexpected failures
+        console.warn('Could not persist payment status to Supabase:', error.message)
+      }
+      try {
+        const key = `customer-bookings-${customer_phone}`
+        const existing = JSON.parse(localStorage.getItem(key) || '[]') as Booking[]
+        const updated = existing.map((b) =>
+          b.id === id || b.reference === reference
+            ? { ...b, payment_status: 'paid' as const, payment_reference }
+            : b
+        )
+        localStorage.setItem(key, JSON.stringify(updated))
+      } catch {
+        // ignore storage errors
+      }
+      return customer_phone
+    },
+    onSuccess: (customer_phone) => {
+      qc.invalidateQueries({ queryKey: ['customer-bookings', customer_phone] })
+    },
+  })
+}
+
 export function useUpdateBookingStatus() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, provider_id, status }: { id: string; provider_id: string; status: BookingStatus }) => {
+    mutationFn: async ({
+      id,
+      provider_id,
+      status,
+      customer_phone,
+      reference,
+    }: {
+      id: string
+      provider_id: string
+      status: BookingStatus
+      customer_phone?: string
+      reference?: string
+    }) => {
       const { error } = await supabase.from('bookings').update({ status }).eq('id', id)
       if (error) throw error
-      return provider_id
+      if (customer_phone) {
+        try {
+          const key = `customer-bookings-${customer_phone}`
+          const existing = JSON.parse(localStorage.getItem(key) || '[]') as Booking[]
+          const updated = existing.map((b) =>
+            b.id === id || (reference && b.reference === reference) ? { ...b, id, status } : b
+          )
+          localStorage.setItem(key, JSON.stringify(updated))
+        } catch {
+          // ignore storage errors
+        }
+      }
+      return { provider_id, customer_phone }
     },
-    onSuccess: (provider_id) => qc.invalidateQueries({ queryKey: ['bookings', provider_id] }),
+    onSuccess: ({ provider_id, customer_phone }) => {
+      qc.invalidateQueries({ queryKey: ['bookings', provider_id] })
+      if (customer_phone) {
+        qc.invalidateQueries({ queryKey: ['customer-bookings', customer_phone] })
+      }
+    },
   })
 }
 

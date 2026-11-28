@@ -85,6 +85,8 @@ export interface Booking {
   customer_phone: string
   notes: string | null
   status: BookingStatus
+  payment_status?: 'unpaid' | 'paid'
+  payment_reference?: string | null
   created_at: string
   // joined
   service?: Service

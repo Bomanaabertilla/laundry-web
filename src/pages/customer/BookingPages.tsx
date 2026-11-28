@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useCreateBooking } from '../../hooks/useData'
-import { formatAmount, formatDate } from '../../lib/utils'
-import { Button, Input, Textarea, Card, InfoRow } from '../../components/ui'
+import { supabase } from '../../lib/supabase'
+import { launchPaystack } from '../../lib/paystack'
+import { formatAmount, formatDate, generateReference } from '../../lib/utils'
+import { Badge, Button, Input, Textarea, Card, InfoRow } from '../../components/ui'
 import type { Service, AvailabilityDay, TimeSlot, Booking } from '../../types'
 
 // ── Booking Form ──────────────────────────────────────────────────────────────
@@ -33,11 +35,7 @@ export function BookingForm() {
     return e
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const errs = validate()
-    if (Object.keys(errs).length) { setErrors(errs); return }
-
+  const submitBooking = async (payment?: { payment_status: 'paid' | 'unpaid'; payment_reference: string | null }) => {
     try {
       const booking = await createBooking({
         provider_id: providerId,
@@ -50,12 +48,48 @@ export function BookingForm() {
         customer_name: name.trim(),
         customer_phone: phone.trim(),
         notes: notes.trim() || null,
+        payment_status: payment?.payment_status ?? 'unpaid',
+        payment_reference: payment?.payment_reference ?? null,
       })
       navigate('/booking-confirmation', { state: { booking, service } })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message
         : (err as { message?: string })?.message ?? JSON.stringify(err)
       setErrors({ submit: msg })
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const errs = validate()
+    if (Object.keys(errs).length) { setErrors(errs); return }
+    await submitBooking()
+  }
+
+  const handlePayWithPaystack = async () => {
+    const errs = validate()
+    if (Object.keys(errs).length) { setErrors(errs); return }
+    setErrors({})
+
+    const { data: userData } = await supabase.auth.getUser()
+    const email = userData.user?.email ?? `${phone.trim()}@customer.laundry.local`
+    const payRef = generateReference('PAY')
+
+    const res = launchPaystack({
+      email,
+      amountGhs: service.price,
+      reference: payRef,
+      metadata: {
+        customer_name: name.trim(),
+        customer_phone: phone.trim(),
+        service_name: service.name,
+      },
+      onSuccess: (ref) => {
+        void submitBooking({ payment_status: 'paid', payment_reference: ref })
+      },
+    })
+    if (!res.ok) {
+      setErrors({ submit: res.error })
     }
   }
 
@@ -101,9 +135,14 @@ export function BookingForm() {
               onChange={(e) => setNotes(e.target.value)}
             />
             {errors.submit && <p className="text-sm text-red-500">{errors.submit}</p>}
-            <Button size="lg" type="submit" loading={isPending} className="mt-1">
-              Confirm Booking
-            </Button>
+            <div className="flex flex-col sm:flex-row gap-2.5 mt-1">
+              <Button size="lg" type="button" onClick={handlePayWithPaystack} loading={isPending}>
+                Pay {formatAmount(service.price)} with Paystack
+              </Button>
+              <Button size="lg" variant="secondary" type="submit" loading={isPending}>
+                Pay Later & Confirm
+              </Button>
+            </div>
           </form>
         </Card>
 
@@ -147,6 +186,13 @@ export function BookingConfirmation() {
         <InfoRow label="Name" value={booking.customer_name} />
         <InfoRow label="Phone" value={booking.customer_phone} />
         {booking.notes && <InfoRow label="Notes" value={booking.notes} />}
+        <div className="flex justify-between items-center pt-2.5 mt-1">
+          <span className="text-sm text-[#6B7280]">Payment</span>
+          <Badge
+            label={booking.payment_status === 'paid' ? 'Paid via Paystack' : 'Pay Later'}
+            className={booking.payment_status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}
+          />
+        </div>
       </Card>
 
       <Link to="/"><Button size="lg">Back to Home</Button></Link>

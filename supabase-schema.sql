@@ -75,6 +75,8 @@ create table bookings (
   customer_phone text not null,
   notes text,
   status text default 'pending' check (status in ('pending','confirmed','processing','ready','completed','cancelled')),
+  payment_status text default 'unpaid' check (payment_status in ('unpaid','paid')),
+  payment_reference text,
   created_at timestamptz default now()
 );
 

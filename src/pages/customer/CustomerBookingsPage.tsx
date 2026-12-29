@@ -4,6 +4,7 @@ import { useAuthStore } from '../../store/authStore'
 import { useCustomerBookings, useMarkBookingPaid } from '../../hooks/useData'
 import { supabase } from '../../lib/supabase'
 import { launchPaystack } from '../../lib/paystack'
+import { LAUNDRY_IMAGES, getServiceImage } from '../../lib/images'
 import { formatAmount, formatDate, generateReference, statusColors, statusLabel } from '../../lib/utils'
 import { Badge, Button, Card, InfoRow, Modal, Spinner } from '../../components/ui'
 import type { BookingStatus } from '../../types'
@@ -66,15 +67,28 @@ export default function CustomerBookingsPage() {
   if (isLoading) return <Spinner />
 
   return (
-    <div className="max-w-3xl">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">My Bookings</h1>
-          <p className="text-sm text-slate-500 mt-1">Keep track of your active and completed laundry orders.</p>
+    <div className="max-w-5xl">
+      {/* Header Banner */}
+      <div className="relative rounded-2xl overflow-hidden mb-6 shadow-sm border border-slate-200/70">
+        <img
+          src={LAUNDRY_IMAGES.delivery.src}
+          alt={LAUNDRY_IMAGES.delivery.alt}
+          className="w-full h-40 sm:h-48 object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-teal-950/80 via-teal-900/55 to-teal-900/15" />
+        <div className="absolute inset-0 p-6 sm:p-7 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-white tracking-tight">My Bookings</h1>
+            <p className="text-xs sm:text-sm text-teal-50/90 mt-1">
+              Keep track of your active and completed laundry orders.
+            </p>
+          </div>
+          <Link to="/" className="shrink-0">
+            <Button size="sm" className="bg-white! text-teal-800! hover:bg-teal-50! shadow-xs">
+              + New Booking
+            </Button>
+          </Link>
         </div>
-        <Link to="/">
-          <Button size="sm">+ New Booking</Button>
-        </Link>
       </div>
 
       {/* Filter pills */}
@@ -102,11 +116,14 @@ export default function CustomerBookingsPage() {
       )}
 
       {!filtered.length ? (
-        <Card className="px-6 py-14 flex flex-col items-center justify-center text-center">
-          <div className="w-14 h-14 rounded-2xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center mb-4">
-            <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-            </svg>
+        <Card className="px-6 py-12 flex flex-col items-center justify-center text-center">
+          <div className="w-64 sm:w-80 h-40 sm:h-44 rounded-2xl overflow-hidden border border-slate-100 shadow-sm mb-5 bg-slate-100">
+            <img
+              src={LAUNDRY_IMAGES.washFold.src}
+              alt={LAUNDRY_IMAGES.washFold.alt}
+              loading="lazy"
+              className="w-full h-full object-cover"
+            />
           </div>
           <p className="text-base font-semibold text-slate-900">
             {filter === 'all' ? 'No bookings yet' : `No ${statusLabel[filter].toLowerCase()} bookings`}
@@ -128,52 +145,63 @@ export default function CustomerBookingsPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-3">
-          {filtered.map((b) => (
-            <Card
-              key={b.id || b.reference}
-              className="p-4 cursor-pointer hover:border-teal-300 hover:shadow-sm transition-all"
-              onClick={() => setSelected(b)}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-xs font-bold text-teal-700">{b.reference}</p>
-                    {b.provider?.name && (
-                      <span className="text-xs text-slate-400">· {b.provider.name}</span>
-                    )}
+          {filtered.map((b) => {
+            const img = getServiceImage(b.service?.name ?? 'Laundry Service')
+            return (
+              <Card
+                key={b.id || b.reference}
+                className="group p-3.5 sm:p-4 cursor-pointer hover:border-teal-300 hover:shadow-md transition-all"
+                onClick={() => setSelected(b)}
+              >
+                <div className="flex items-center gap-4">
+                  <div className="w-24 h-20 sm:w-36 sm:h-24 rounded-xl overflow-hidden bg-slate-100 border border-slate-100 shrink-0">
+                    <img
+                      src={img.src}
+                      alt={`${b.service?.name ?? 'Laundry Service'} — ${img.alt}`}
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
                   </div>
-                  <p className="text-sm font-semibold text-slate-900 mt-0.5">
-                    {b.service?.name ?? 'Laundry Service'}
-                    {b.service?.price !== undefined && (
-                      <span className="ml-2 text-xs font-semibold text-teal-700">
-                        {formatAmount(b.service.price)}
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {formatDate(b.booking_date)} · {b.slot_start_time} – {b.slot_end_time}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-xs font-bold text-teal-700">{b.reference}</p>
+                      {b.provider?.name && (
+                        <span className="text-xs text-slate-400">· {b.provider.name}</span>
+                      )}
+                    </div>
+                    <p className="text-sm font-semibold text-slate-900 mt-0.5 truncate">
+                      {b.service?.name ?? 'Laundry Service'}
+                      {b.service?.price !== undefined && (
+                        <span className="ml-2 text-xs font-semibold text-teal-700">
+                          {formatAmount(b.service.price)}
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5 truncate">
+                      {formatDate(b.booking_date)} · {b.slot_start_time} – {b.slot_end_time}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <Badge label={statusLabel[b.status]} className={statusColors[b.status]} />
+                    {b.payment_status === 'paid' ? (
+                      <Badge label="Paid" className="bg-emerald-50 text-emerald-700 border border-emerald-200" />
+                    ) : b.status !== 'cancelled' && b.service?.price ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void handlePayBooking(b)
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-[11px] font-semibold hover:bg-teal-700 transition-colors cursor-pointer"
+                      >
+                        Pay {formatAmount(b.service.price)}
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  <Badge label={statusLabel[b.status]} className={statusColors[b.status]} />
-                  {b.payment_status === 'paid' ? (
-                    <Badge label="Paid" className="bg-emerald-50 text-emerald-700 border border-emerald-200" />
-                  ) : b.status !== 'cancelled' && b.service?.price ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void handlePayBooking(b)
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-[11px] font-semibold hover:bg-teal-700 transition-colors cursor-pointer"
-                    >
-                      Pay {formatAmount(b.service.price)}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            )
+          })}
         </div>
       )}
 
@@ -181,6 +209,14 @@ export default function CustomerBookingsPage() {
       <Modal open={!!selected} onClose={() => setSelected(null)} title={selected?.reference ?? ''}>
         {selected && (
           <div>
+            <div className="relative h-40 rounded-xl overflow-hidden mb-4 bg-slate-100 border border-slate-100">
+              <img
+                src={getServiceImage(selected.service?.name ?? 'Laundry Service').src}
+                alt={getServiceImage(selected.service?.name ?? 'Laundry Service').alt}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-900/45 via-transparent to-transparent" />
+            </div>
             <div className="mb-4 flex items-center justify-between">
               <Badge label={statusLabel[selected.status]} className={statusColors[selected.status]} />
               {selected.provider?.name && (
